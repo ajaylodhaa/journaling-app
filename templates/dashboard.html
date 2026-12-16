@@ -5,7 +5,7 @@
 {% block content %}
 <h1 style="margin-bottom:24px;color:var(--text-main);">📊 Your Insights</h1>
 
-<div class="dashboard-grid">
+<div class="dashboard-stats">
     <div class="stat-card">
         <div class="stat-value">{{ recent|length }}</div>
         <div class="stat-label">Recent entries</div>
@@ -24,41 +24,43 @@
     </div>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;">
+<div class="dashboard-charts">
     <div class="chart-card">
-        <span class="chart-title">📈 Mood Trend (30 Days)</span>
-        <div class="chart-content">
+        <div class="chart-header">
+            <span class="chart-title">📈 Mood Trend (30 Days)</span>
+        </div>
+        <div class="chart-body">
             <div class="chart-subtitle">Positive · Neutral · Negative over time</div>
-            <div style="margin-top:24px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-                <span style="font-size:11px;padding:6px 12px;background:#dcfce7;color:#15803d;border-radius:10px;">
+            <div class="chart-moods">
+                <span class="chart-mood-chip" style="background:#dcfce7;color:#15803d;">
                     Positive: {{ mood_data.get('Positive', 0) }}
                 </span>
-                <span style="font-size:11px;padding:6px 12px;background:#f1f5f9;color:#475569;border-radius:10px;">
+                <span class="chart-mood-chip" style="background:#f1f5f9;color:#475569;">
                     Neutral: {{ mood_data.get('Neutral', 0) }}
                 </span>
-                <span style="font-size:11px;padding:6px 12px;background:#fee2e2;color:#b91c1c;border-radius:10px;">
+                <span class="chart-mood-chip" style="background:#fee2e2;color:#b91c1c;">
                     Negative: {{ mood_data.get('Negative', 0) }}
                 </span>
             </div>
         </div>
     </div>
     <div class="chart-card">
-        <span class="chart-title">📊 Entry Frequency</span>
-        <div class="chart-content">
+        <div class="chart-header">
+            <span class="chart-title">📊 Entry Frequency</span>
+        </div>
+        <div class="chart-body">
             <div class="chart-subtitle">Your journaling consistency</div>
-            <div style="margin-top:24px;text-align:left;">
-                <div style="margin-bottom:8px;display:flex;justify-content:space-between;">
-                    <span style="font-size:12px;color:var(--text-main);">Total entries</span>
-                    <span style="font-size:12px;font-weight:600;color:var(--accent);">{{ recent|length }}</span>
-                </div>
-                <div style="margin-bottom:8px;display:flex;justify-content:space-between;">
-                    <span style="font-size:12px;color:var(--text-main);">Avg per day</span>
-                    <span style="font-size:12px;font-weight:600;color:var(--text-muted);">—</span>
-                </div>
-                <div style="display:flex;justify-content:space-between;">
-                    <span style="font-size:12px;color:var(--text-main);">Last 7 days</span>
-                    <span style="font-size:12px;font-weight:600;color:var(--text-muted);">—</span>
-                </div>
+            <div class="chart-row">
+                <span class="label">Total entries</span>
+                <span class="value accent">{{ recent|length }}</span>
+            </div>
+            <div class="chart-row">
+                <span class="label">Avg per day</span>
+                <span class="value">—</span>
+            </div>
+            <div class="chart-row">
+                <span class="label">Last 7 days</span>
+                <span class="value">—</span>
             </div>
         </div>
     </div>

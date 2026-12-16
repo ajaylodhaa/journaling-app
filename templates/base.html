@@ -16,7 +16,26 @@
                 <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
                 <a href="{{ url_for('index') }}" class="nav-link nav-add-entry">✨ Add Entry</a>
                 <a href="{{ url_for('export') }}?format=json" class="nav-link">Export</a>
-                <a href="{{ url_for('logout') }}" class="nav-link nav-logout">Log out</a>
+                <div class="nav-dropdown">
+                    <button class="nav-link nav-settings" id="settingsBtn" aria-label="Settings">
+                        ⚙️
+                    </button>
+                    <div class="dropdown-menu" id="dropdownMenu">
+                        <div class="dropdown-item">
+                            <span>👤 {{ current_user.username }}</span>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-item theme-toggle">
+                            <span>🎨 Theme</span>
+                            <label class="switch">
+                                <input type="checkbox" id="themeToggle">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <a href="{{ url_for('logout') }}" class="dropdown-item nav-logout">Log out</a>
+                    </div>
+                </div>
             {% else %}
                 <a href="{{ url_for('login') }}" class="nav-link">Log in</a>
                 <a href="{{ url_for('register') }}" class="nav-link nav-btn">Create account</a>
@@ -41,5 +60,38 @@
     <footer class="footer">
         <p>&copy; {{ now.year }} Mindful Journal. Your entries are private and yours only.</p>
     </footer>
+
+    <script>
+        // Theme toggle
+        const themeToggle = document.getElementById('themeToggle');
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        if (savedTheme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            themeToggle.checked = true;
+        }
+
+        themeToggle.addEventListener('change', () => {
+            if (themeToggle.checked) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                localStorage.setItem('theme', 'dark');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+                localStorage.setItem('theme', 'light');
+            }
+        });
+
+        // Dropdown toggle
+        const settingsBtn = document.getElementById('settingsBtn');
+        const dropdownMenu = document.getElementById('dropdownMenu');
+
+        settingsBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dropdownMenu.classList.toggle('show');
+        });
+
+        document.addEventListener('click', () => {
+            dropdownMenu.classList.remove('show');
+        });
+    </script>
 </body>
 </html>
