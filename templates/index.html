@@ -1,32 +1,135 @@
 {% extends "base.html" %}
 
 {% block title %}Mindful Journal{% endblock %}
+{% block body_class %}dashboard-layout{% endblock %}
 
 {% block content %}
-<div class="entry-form">
-    <div class="prompt-box">
-        ✨ {{ prompt }}
-    </div>
-    <form method="POST">
+<!-- Prompt Banner -->
+<div class="prompt-banner">
+    <div class="prompt-icon">✨</div>
+    <div class="prompt-text">{{ prompt }}</div>
+</div>
+
+<!-- Entry Form -->
+<div class="entry-card form-card">
+    <form method="POST" class="entry-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <label for="entry">Your journal entry</label>
-        <textarea name="entry" id="entry" required placeholder="Write freely... What's on your mind today?"></textarea>
 
-        <label for="tags">Tags (comma-separated, optional)</label>
-        <input type="text" name="tags" id="tags" placeholder="e.g. work, gratitude, anxiety" value="{{ tag_filter }}">
+        <div class="form-group">
+            <label class="form-label">Title (optional)</label>
+            <input class="journal-title-input" type="text" name="title" id="title" placeholder="e.g. Today's Day">
+        </div>
 
-        <button type="submit">Save Entry</button>
+        <div class="form-group">
+            <label class="form-label">Your journal entry</label>
+            <textarea name="entry" id="entry" required placeholder="Write freely... What's on your mind?"></textarea>
+            <div class="journal-entry-tools">
+                <button class="voice-input-toggle" id="voiceInputToggle" type="button" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <rect x="9" y="2.5" width="6" height="12" rx="3"></rect>
+                        <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"></path>
+                    </svg>
+                    <span>Start voice typing</span>
+                </button>
+                <span class="voice-input-status" id="voiceInputStatus" aria-live="polite"></span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Tags (optional, comma-separated)</label>
+            <input type="text" name="tags" id="tags" placeholder="e.g. work, gratitude, anxiety">
+        </div>
+
+        <button type="submit" class="save-btn">Save Entry</button>
     </form>
 </div>
 
+<script>
+    const journalEntry = document.getElementById('entry');
+    const voiceInputToggle = document.getElementById('voiceInputToggle');
+    const voiceInputStatus = document.getElementById('voiceInputStatus');
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        voiceInputToggle.disabled = true;
+        voiceInputStatus.textContent = 'Voice typing is not supported in this browser.';
+    } else {
+        const recognition = new SpeechRecognition();
+        let isListening = false;
+
+        recognition.lang = 'en-US';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        function setListening(listening) {
+            isListening = listening;
+            voiceInputToggle.setAttribute('aria-pressed', listening ? 'true' : 'false');
+            voiceInputToggle.classList.toggle('listening', listening);
+            voiceInputToggle.querySelector('span').textContent = listening ? 'Stop voice typing' : 'Start voice typing';
+        }
+
+        voiceInputToggle.addEventListener('click', () => {
+            if (isListening) {
+                recognition.stop();
+                setListening(false);
+                voiceInputStatus.textContent = 'Voice typing stopped.';
+                return;
+            }
+
+            try {
+                recognition.start();
+                setListening(true);
+                voiceInputStatus.textContent = 'Listening… Speak clearly to add text.';
+            } catch (error) {
+                voiceInputStatus.textContent = `Could not start voice typing: ${error.message}`;
+            }
+        });
+
+        recognition.addEventListener('result', (event) => {
+            let transcript = '';
+            for (let index = event.resultIndex; index < event.results.length; index += 1) {
+                if (event.results[index].isFinal) {
+                    transcript += event.results[index][0].transcript;
+                }
+            }
+            if (transcript) {
+                const separator = journalEntry.value && !/\s$/.test(journalEntry.value) ? ' ' : '';
+                journalEntry.value += separator + transcript;
+                journalEntry.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+
+        recognition.addEventListener('error', (event) => {
+            setListening(false);
+            const messages = {
+                'not-allowed': 'Microphone access was denied. Allow microphone access and try again.',
+                'no-speech': 'No speech detected. Try speaking again.',
+                network: 'Voice typing needs a network connection. Please try again.'
+            };
+            voiceInputStatus.textContent = messages[event.error] || 'Voice typing stopped because of an error.';
+        });
+
+        recognition.addEventListener('end', () => {
+            if (isListening) {
+                setListening(false);
+                voiceInputStatus.textContent = 'Voice typing stopped.';
+            }
+        });
+    }
+</script>
+
+<!-- Entries Header -->
 <div class="entries-header">
     <span class="entries-count">{{ total }} entries · 🔥 {{ streak }}-day streak</span>
-    <div class="filters">
+    <div class="filter-chips">
         {% for label, val in moods %}
         <a href="{{ url_for('index', mood=val) }}" class="filter-chip {% if mood_filter == val %}active{% endif %}">{{ label }}</a>
         {% endfor %}
         {% if tag_filter %}
         <a href="{{ url_for('index') }}" class="filter-chip active">× {{ tag_filter }}</a>
+        {% endif %}
+        {% if date_filter %}
+        <a href="{{ url_for('index') }}" class="filter-chip active">× {{ date_filter }}</a>
         {% endif %}
         {% if q %}
         <a href="{{ url_for('index') }}" class="filter-chip active">× search</a>
@@ -34,52 +137,65 @@
     </div>
 </div>
 
+<!-- Entries List -->
 {% if entries %}
     {% for e in entries %}
-    <div class="entry">
+    <div class="entry-card entry-item" onclick="window.location.href='{{ url_for('view_entry', entry_id=e.id) }}'">
         <div class="entry-header">
-            <span class="mood {{ e.mood }}">{{ e.mood }}</span>
-            <div class="entry-actions">
-                <a href="{{ url_for('view_entry', entry_id=e.id) }}" class="button secondary" style="padding:6px 12px;font-size:13px;">View</a>
-                <a href="{{ url_for('edit_entry', entry_id=e.id) }}" class="button secondary" style="padding:6px 12px;font-size:13px;">Edit</a>
-                <form action="{{ url_for('delete_entry', entry_id=e.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Move this entry to trash?')">
+            <span class="mood-badge {{ e.mood }}">
+                {% if e.mood == 'Positive' %}😊{% elif e.mood == 'Negative' %}😔{% else %}😐{% endif %}
+                {{ e.mood }}
+            </span>
+            <div class="entry-actions" onclick="event.stopPropagation()">
+                <a href="{{ url_for('edit_entry', entry_id=e.id) }}" class="action-btn edit-btn">✏️</a>
+                <form action="{{ url_for('delete_entry', entry_id=e.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Delete this entry?')">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="button danger" style="padding:6px 12px;font-size:13px;">Delete</button>
+                    <button type="submit" class="action-btn delete-btn" aria-label="Delete entry" title="Delete entry">🗑️</button>
                 </form>
             </div>
         </div>
+
+        {% if e.title %}
+        <div class="entry-title">{{ e.title }}</div>
+        {% endif %}
+
         {% if e.tags %}
         <div class="entry-tags">
             {% for tag in e.tags|fromjson %}
-            <span class="tag">#{{ tag }}</span>
+            <span class="tag-chip">#{{ tag }}</span>
             {% endfor %}
         </div>
         {% endif %}
-        <p>{{ e.text }}</p>
-        <div class="date">📅 {{ e.created_at }}</div>
-        {% if e.updated_at %}
-        <div class="date">✏️ Updated {{ e.updated_at }}</div>
-        {% endif %}
+
+        <div class="entry-text">{{ e.text }}</div>
+
+        <div class="entry-meta">
+            <span class="entry-date">📅 {{ e.created_at }}</span>
+            {% if e.updated_at %}
+            <span class="entry-date">✏️ {{ e.updated_at }}</span>
+            {% endif %}
+        </div>
     </div>
     {% endfor %}
 
     <div class="pagination">
         {% if page > 1 %}
-        <a href="{{ url_for('index', page=page-1, q=q, mood=mood_filter, tag=tag_filter) }}">← Prev</a>
+        <a href="{{ url_for('index', page=page-1, q=q, mood=mood_filter, tag=tag_filter, date=date_filter) }}">← Prev</a>
         {% else %}
         <span class="disabled">← Prev</span>
         {% endif %}
         <span class="current">Page {{ page }} of {{ pages }}</span>
         {% if page < pages %}
-        <a href="{{ url_for('index', page=page+1, q=q, mood=mood_filter, tag=tag_filter) }}">Next →</a>
+        <a href="{{ url_for('index', page=page+1, q=q, mood=mood_filter, tag=tag_filter, date=date_filter) }}">Next →</a>
         {% else %}
         <span class="disabled">Next →</span>
         {% endif %}
     </div>
 {% else %}
 <div class="empty-state">
-    <p>No entries yet</p>
-    <small>Start writing your first journal entry above ✨</small>
+    <div class="empty-icon">📔</div>
+    <p>No entries yet.</p>
+    <small>Write your first entry above.</small>
 </div>
 {% endif %}
 {% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Choose a Theme - Mindful Journal{% endblock %}
+{% block body_class %}dashboard-layout{% endblock %}
+
+{% block content %}
+<div class="dashboard-header settings-page-header">
+    <h1>Choose a theme</h1>
+    <p>Pick a color combination for your buttons, sidebar, and journal.</p>
+</div>
+
+<div class="theme-page-toolbar">
+    <a class="theme-back-link" href="{{ url_for('settings') }}">← Back to settings</a>
+    <span class="theme-save-status" id="themeSaveStatus" aria-live="polite">Your selection is saved automatically.</span>
+</div>
+
+<div class="theme-choices" role="group" aria-label="App color themes">
+    <button class="theme-choice" type="button" data-color-theme="skin" aria-pressed="false">
+        <span class="theme-preview theme-preview-skin"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Skin</span>
+        <span class="theme-choice-description">Warm cream and soft peach</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="black" aria-pressed="false">
+        <span class="theme-preview theme-preview-black"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Black</span>
+        <span class="theme-choice-description">Midnight with indigo accents</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="white" aria-pressed="false">
+        <span class="theme-preview theme-preview-white"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">White</span>
+        <span class="theme-choice-description">Clean white and slate</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="green" aria-pressed="false">
+        <span class="theme-preview theme-preview-green"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Green</span>
+        <span class="theme-choice-description">Calm teal and soft green</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="blue" aria-pressed="false">
+        <span class="theme-preview theme-preview-blue"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Blue</span>
+        <span class="theme-choice-description">Clear blue and cool gray</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="violet" aria-pressed="false">
+        <span class="theme-preview theme-preview-violet"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Violet</span>
+        <span class="theme-choice-description">Soft lavender and purple</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="yellow" aria-pressed="false">
+        <span class="theme-preview theme-preview-yellow"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Yellow</span>
+        <span class="theme-choice-description">Sunny gold and warm ivory</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="orange" aria-pressed="false">
+        <span class="theme-preview theme-preview-orange"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Orange</span>
+        <span class="theme-choice-description">Bright orange and apricot</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="red" aria-pressed="false">
+        <span class="theme-preview theme-preview-red"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Red</span>
+        <span class="theme-choice-description">Bold red with blush surfaces</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+    <button class="theme-choice" type="button" data-color-theme="glassy" aria-pressed="false">
+        <span class="theme-preview theme-preview-glassy"><i></i><i></i><i></i></span>
+        <span class="theme-choice-name">Glassy</span>
+        <span class="theme-choice-description">Translucent cards with blur</span>
+        <span class="theme-selected-label">Selected</span>
+    </button>
+</div>
+
+<script>
+    const themeChoices = document.querySelectorAll('.theme-choice');
+    const themeSaveStatus = document.getElementById('themeSaveStatus');
+
+    function selectColorTheme(themeName) {
+        document.documentElement.setAttribute('data-color-theme', themeName);
+        localStorage.setItem('colorTheme', themeName);
+        themeChoices.forEach((choice) => {
+            const selected = choice.dataset.colorTheme === themeName;
+            choice.classList.toggle('selected', selected);
+            choice.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        });
+        themeSaveStatus.textContent = `${themeName.charAt(0).toUpperCase() + themeName.slice(1)} theme applied and saved.`;
+    }
+
+    const activeTheme = document.documentElement.getAttribute('data-color-theme') || 'green';
+    selectColorTheme(activeTheme);
+    themeChoices.forEach((choice) => {
+        choice.addEventListener('click', () => selectColorTheme(choice.dataset.colorTheme));
+    });
+</script>
+{% endblock %}

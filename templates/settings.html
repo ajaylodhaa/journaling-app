@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Mindful Journal{% endblock %}
+{% block body_class %}dashboard-layout{% endblock %}
+
+{% block content %}
+<div class="dashboard-header settings-page-header">
+    <h1>Settings</h1>
+    <p>Manage your profile, journal data, and preferences</p>
+</div>
+
+<div class="settings-options">
+    <a class="settings-option-card" href="{{ url_for('view_profile') }}">
+        <span class="settings-option-title">Profile</span>
+        <span class="settings-option-description">Edit your username and password.</span>
+        <span class="settings-option-action">Manage profile <span aria-hidden="true">→</span></span>
+    </a>
+
+    <a class="settings-option-card" href="{{ url_for('export') }}?format=json">
+        <span class="settings-option-title">Export</span>
+        <span class="settings-option-description">Download a copy of your journal entries.</span>
+        <span class="settings-option-action">Export entries <span aria-hidden="true">→</span></span>
+    </a>
+
+    <a class="settings-option-card" href="{{ url_for('theme_settings') }}">
+        <span class="settings-option-title">Theme</span>
+        <span class="settings-option-description">Choose a color palette for the app.</span>
+        <span class="settings-option-action">Browse themes <span aria-hidden="true">→</span></span>
+    </a>
+
+    <a class="settings-option-card" href="{{ url_for('privacy') }}">
+        <span class="settings-option-title">Privacy</span>
+        <span class="settings-option-description">Read the Privacy Policy and Terms &amp; Conditions.</span>
+        <span class="settings-option-action">View privacy and terms <span aria-hidden="true">→</span></span>
+    </a>
+</div>
+{% endblock %}

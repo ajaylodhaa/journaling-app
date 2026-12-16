@@ -1,29 +1,50 @@
 {% extends "base.html" %}
 
 {% block title %}Dashboard - Mindful Journal{% endblock %}
+{% block body_class %}dashboard-layout{% endblock %}
 
 {% block content %}
-<h1 style="margin-bottom:24px;color:var(--text-main);">📊 Your Insights</h1>
+<div class="dashboard-header">
+    <h1>Your Insights</h1>
+    <p>Track your mood patterns and journaling consistency</p>
+</div>
 
+<!-- Stats Cards -->
 <div class="dashboard-stats">
     <div class="stat-card">
-        <div class="stat-value">{{ recent|length }}</div>
-        <div class="stat-label">Recent entries</div>
+        <div class="stat-icon">📝</div>
+        <div class="stat-value">{{ total_entries }}</div>
+        <div class="stat-label">Total entries</div>
     </div>
     <div class="stat-card">
+        <div class="stat-icon">📄</div>
+        <div class="stat-value">{{ total_words }}</div>
+        <div class="stat-label">Total words</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <div class="stat-value">{{ avg_words }}</div>
+        <div class="stat-label">Avg words per entry</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">🔥</div>
         <div class="stat-value">{{ mood_data.get('Positive', 0) }}</div>
-        <div class="stat-label">Positive moods</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-value">{{ mood_data.get('Neutral', 0) }}</div>
-        <div class="stat-label">Neutral moods</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-value">{{ mood_data.get('Negative', 0) }}</div>
-        <div class="stat-label">Negative moods</div>
+        <div class="stat-label">Positive mood days</div>
     </div>
 </div>
 
+<!-- Mood Insight -->
+{% if insight %}
+<div class="insight-card">
+    <span class="insight-icon">💡</span>
+    <div class="insight-text">
+        <strong>Your best day:</strong> {{ insight.best_day }} ·
+        <strong>Your toughest day:</strong> {{ insight.worst_day }}
+    </div>
+</div>
+{% endif %}
+
+<!-- Charts -->
 <div class="dashboard-charts">
     <div class="chart-card">
         <div class="chart-header">
@@ -31,16 +52,53 @@
         </div>
         <div class="chart-body">
             <div class="chart-subtitle">Positive · Neutral · Negative over time</div>
+            {% set positive = mood_data.get('Positive', 0) %}
+            {% set neutral = mood_data.get('Neutral', 0) %}
+            {% set negative = mood_data.get('Negative', 0) %}
+            {% set mood_total = positive + neutral + negative %}
+            {% set positive_pct = ((positive / mood_total * 100) if mood_total else 0)|round(1) %}
+            {% set neutral_pct = ((neutral / mood_total * 100) if mood_total else 0)|round(1) %}
+            {% set negative_pct = ((negative / mood_total * 100) if mood_total else 0)|round(1) %}
+            {% set neutral_offset = -(positive_pct) %}
+            {% set negative_offset = -(positive_pct + neutral_pct) %}
+            <div class="mood-donut" aria-label="Mood distribution" data-total="{{ mood_total }}">
+                <svg class="mood-donut-chart" viewBox="0 0 220 220" role="img" aria-label="Mood distribution donut chart">
+                    <circle class="donut-track" cx="110" cy="110" r="78" pathLength="100"></circle>
+                    {% if positive > 0 %}
+                    <circle class="donut-segment donut-positive" cx="110" cy="110" r="78" pathLength="100"
+                        stroke-dasharray="{{ positive_pct }} {{ 100 - positive_pct }}"
+                        stroke-dashoffset="0"
+                        data-mood="Positive" data-count="{{ positive }}" data-percent="{{ positive_pct }}"></circle>
+                    {% endif %}
+                    {% if neutral > 0 %}
+                    <circle class="donut-segment donut-neutral" cx="110" cy="110" r="78" pathLength="100"
+                        stroke-dasharray="{{ neutral_pct }} {{ 100 - neutral_pct }}"
+                        stroke-dashoffset="{{ neutral_offset }}"
+                        data-mood="Neutral" data-count="{{ neutral }}" data-percent="{{ neutral_pct }}"></circle>
+                    {% endif %}
+                    {% if negative > 0 %}
+                    <circle class="donut-segment donut-negative" cx="110" cy="110" r="78" pathLength="100"
+                        stroke-dasharray="{{ negative_pct }} {{ 100 - negative_pct }}"
+                        stroke-dashoffset="{{ negative_offset }}"
+                        data-mood="Negative" data-count="{{ negative }}" data-percent="{{ negative_pct }}"></circle>
+                    {% endif %}
+                </svg>
+                <div class="donut-center">
+                    <strong id="donutCenterValue">{{ mood_total }}</strong>
+                    <span id="donutCenterLabel">Total entries</span>
+                </div>
+                <div class="donut-tooltip" id="donutTooltip" role="tooltip"></div>
+            </div>
             <div class="chart-moods">
-                <span class="chart-mood-chip" style="background:#dcfce7;color:#15803d;">
-                    Positive: {{ mood_data.get('Positive', 0) }}
-                </span>
-                <span class="chart-mood-chip" style="background:#f1f5f9;color:#475569;">
-                    Neutral: {{ mood_data.get('Neutral', 0) }}
-                </span>
-                <span class="chart-mood-chip" style="background:#fee2e2;color:#b91c1c;">
-                    Negative: {{ mood_data.get('Negative', 0) }}
-                </span>
+                <button type="button" class="chart-mood-chip donut-legend-positive" data-mood="Positive" data-count="{{ positive }}" data-percent="{{ positive_pct }}">
+                    Positive: {{ positive }}
+                </button>
+                <button type="button" class="chart-mood-chip donut-legend-neutral" data-mood="Neutral" data-count="{{ neutral }}" data-percent="{{ neutral_pct }}">
+                    Neutral: {{ neutral }}
+                </button>
+                <button type="button" class="chart-mood-chip donut-legend-negative" data-mood="Negative" data-count="{{ negative }}" data-percent="{{ negative_pct }}">
+                    Negative: {{ negative }}
+                </button>
             </div>
         </div>
     </div>
@@ -52,11 +110,11 @@
             <div class="chart-subtitle">Your journaling consistency</div>
             <div class="chart-row">
                 <span class="label">Total entries</span>
-                <span class="value accent">{{ recent|length }}</span>
+                <span class="value accent">{{ total_entries }}</span>
             </div>
             <div class="chart-row">
                 <span class="label">Avg per day</span>
-                <span class="value">—</span>
+                <span class="value">{{ avg_words }}</span>
             </div>
             <div class="chart-row">
                 <span class="label">Last 7 days</span>
@@ -66,16 +124,67 @@
     </div>
 </div>
 
-<div class="recent-list" style="margin-top:24px;">
-    <h3 style="margin-bottom:16px;color:var(--text-main);font-size:18px;">Latest entries</h3>
+<!-- Recent Entries -->
+<div class="recent-list">
+    <h3>Latest entries</h3>
     {% for e in recent %}
-    <div style="padding:12px 0;border-bottom:1px solid var(--border);{% if not loop.last %}padding-bottom:16px{% endif %};">
-        <span class="mood {{ e.mood }}">{{ e.mood }}</span>
-        <p style="margin-top:6px;font-size:14px;color:#334155;white-space:pre-wrap;">{{ e.text[:120] }}{% if e.text|length > 120 %}...{% endif %}</p>
-        <div class="date">{{ e.created_at }}</div>
+    <div class="entry">
+        <div class="entry-info">
+            <div class="entry-meta">
+                <span class="mood {{ e.mood }}">{% if e.mood == 'Positive' %}😊{% elif e.mood == 'Negative' %}😔{% else %}😐{% endif %} {{ e.mood }}</span>
+                <span class="entry-date">{{ e.created_at }}</span>
+            </div>
+            <div class="entry-text">{{ e.text[:120] }}{% if e.text|length > 120 %}...{% endif %}</div>
+        </div>
     </div>
     {% else %}
-    <p style="color:var(--text-muted);">No entries yet.</p>
+    <div class="entry">
+        <div class="empty-state" style="padding: 40px 20px; text-align: center; border: none;">
+            <p>No entries yet.</p>
+            <small>Write your first entry.</small>
+        </div>
+    </div>
     {% endfor %}
 </div>
+
+<script>
+    const donutCenterValue = document.getElementById('donutCenterValue');
+    const donutCenterLabel = document.getElementById('donutCenterLabel');
+    const donutTooltip = document.getElementById('donutTooltip');
+    const moodDonut = document.querySelector('.mood-donut');
+    const donutItems = document.querySelectorAll('.donut-segment, .chart-moods [data-mood]');
+
+    function showDonutData(item) {
+        if (!item || !donutCenterValue || !donutCenterLabel || !donutTooltip) return;
+        const mood = item.dataset.mood;
+        const count = item.dataset.count;
+        const percent = item.dataset.percent;
+
+        donutCenterValue.textContent = count;
+        donutCenterLabel.textContent = `${mood} · ${percent}%`;
+        donutTooltip.textContent = `${mood}: ${count} entries (${percent}%)`;
+        donutTooltip.classList.add('visible');
+
+        document.querySelectorAll('.donut-segment').forEach((segment) => {
+            segment.classList.toggle('active', segment.dataset.mood === mood);
+        });
+    }
+
+    function resetDonutData() {
+        if (!donutCenterValue || !donutCenterLabel || !donutTooltip) return;
+        donutCenterValue.textContent = moodDonut ? moodDonut.dataset.total : '0';
+        donutCenterLabel.textContent = 'Total entries';
+        donutTooltip.classList.remove('visible');
+        document.querySelectorAll('.donut-segment').forEach((segment) => {
+            segment.classList.remove('active');
+        });
+    }
+
+    donutItems.forEach((item) => {
+        item.addEventListener('mouseenter', () => showDonutData(item));
+        item.addEventListener('mouseleave', resetDonutData);
+        item.addEventListener('focus', () => showDonutData(item));
+        item.addEventListener('blur', resetDonutData);
+    });
+</script>
 {% endblock %}

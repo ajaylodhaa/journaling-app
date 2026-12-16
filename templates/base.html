@@ -1,82 +1,124 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-US">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Language" content="en-US">
+    <script>
+        const availableColorThemes = ['skin', 'black', 'white', 'green', 'blue', 'violet', 'yellow', 'orange', 'red', 'glassy'];
+        const savedColorTheme = localStorage.getItem('colorTheme');
+        const activeColorTheme = availableColorThemes.includes(savedColorTheme) ? savedColorTheme : 'green';
+        document.documentElement.setAttribute('data-color-theme', activeColorTheme);
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.removeItem('theme');
+    </script>
     <title>{% block title %}Mindful Journal{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-    <nav class="navbar">
-        <div class="nav-brand">
-            <a href="{{ url_for('index') }}">🌙 Mindful Journal</a>
+<body class="{% block body_class %}{% endblock %}">
+    <!-- Green Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+        <div class="sidebar-brand">
+            <img class="brand-mark" src="{{ url_for('static', filename='mindful-journal-logo.png') }}" alt="" aria-hidden="true">
+            <div class="brand-text">Mindful Journal</div>
         </div>
-        <div class="nav-links">
-            {% if current_user %}
-                <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
-                <a href="{{ url_for('index') }}" class="nav-link nav-add-entry">✨ Add Entry</a>
-                <a href="{{ url_for('export') }}?format=json" class="nav-link">Export</a>
-                <div class="nav-dropdown">
-                    <button class="nav-link nav-settings" id="settingsBtn" aria-label="Settings">
-                        ⚙️
-                    </button>
-                    <div class="dropdown-menu" id="dropdownMenu">
-                        <div class="dropdown-item">
-                            <span>👤 {{ current_user.username }}</span>
-                        </div>
-                        <div class="dropdown-divider"></div>
-                        <div class="dropdown-item theme-toggle">
-                            <span>🎨 Theme</span>
-                            <label class="switch">
-                                <input type="checkbox" id="themeToggle">
-                                <span class="slider"></span>
-                            </label>
-                        </div>
-                        <div class="dropdown-divider"></div>
-                        <a href="{{ url_for('logout') }}" class="dropdown-item nav-logout">Log out</a>
-                    </div>
-                </div>
-            {% else %}
-                <a href="{{ url_for('login') }}" class="nav-link">Log in</a>
-                <a href="{{ url_for('register') }}" class="nav-link nav-btn">Create account</a>
-            {% endif %}
+        <nav class="sidebar-nav">
+            <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                <span class="nav-label">Dashboard</span>
+            </a>
+            <a href="{{ url_for('index') }}" class="nav-item {% if request.endpoint == 'index' %}active{% endif %}">
+                <span class="nav-label">Journal</span>
+            </a>
+            <div class="nav-divider"></div>
+            <a href="{{ url_for('settings') }}" class="nav-item {% if request.endpoint == 'settings' %}active{% endif %}">
+                <span class="nav-label">Settings</span>
+            </a>
+        </nav>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('logout') }}" class="nav-item nav-logout">
+                <span class="nav-label">Log out</span>
+            </a>
         </div>
-    </nav>
+    </aside>
+    <button class="sidebar-overlay" type="button" aria-label="Close navigation" aria-controls="sidebar"></button>
 
-    <div class="container">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            <div class="flash-messages">
-                {% for category, message in messages %}
-                <div class="alert alert-{{ category }}">{{ message }}</div>
-                {% endfor %}
+    <!-- Main Content -->
+    <main class="main-content">
+        <header class="main-header">
+            <button class="sidebar-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <div class="header-actions">
+                {% if current_user %}
+                <span class="user-badge">{{ current_user.username[0]|upper }}</span>
+                {% endif %}
             </div>
-        {% endif %}
-        {% endwith %}
+        </header>
 
-        {% block content %}{% endblock %}
-    </div>
+        <div class="container">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% endwith %}
 
-    <footer class="footer">
-        <p>&copy; {{ now.year }} Mindful Journal. Your entries are private and yours only.</p>
-    </footer>
+            {% block content %}{% endblock %}
+        </div>
+
+        <footer class="footer">
+            <p>&copy; {{ now.year }} Mindful Journal. Your entries are private and yours only.</p>
+        </footer>
+    </main>
 
     <script>
-        // Theme toggle
-        const themeToggle = document.getElementById('themeToggle');
-        const savedTheme = localStorage.getItem('theme') || 'light';
-        if (savedTheme === 'dark') {
-            document.documentElement.setAttribute('data-theme', 'dark');
-            themeToggle.checked = true;
+        // Mobile sidebar
+        const sidebar = document.getElementById('sidebar');
+        const sidebarToggle = document.querySelector('.sidebar-toggle');
+        const sidebarOverlay = document.querySelector('.sidebar-overlay');
+
+        function setSidebarOpen(open) {
+            document.body.classList.toggle('sidebar-open', open);
+            if (sidebarToggle) {
+                sidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                sidebarToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+            }
+            if (open && sidebar) {
+                const firstLink = sidebar.querySelector('a');
+                if (firstLink) firstLink.focus();
+            }
         }
 
-        themeToggle.addEventListener('change', () => {
-            if (themeToggle.checked) {
-                document.documentElement.setAttribute('data-theme', 'dark');
-                localStorage.setItem('theme', 'dark');
-            } else {
-                document.documentElement.removeAttribute('data-theme');
-                localStorage.setItem('theme', 'light');
+        if (sidebarToggle) {
+            sidebarToggle.addEventListener('click', () => {
+                setSidebarOpen(!document.body.classList.contains('sidebar-open'));
+            });
+        }
+        if (sidebarOverlay) {
+            sidebarOverlay.addEventListener('click', () => setSidebarOpen(false));
+        }
+        if (sidebar) {
+            sidebar.querySelectorAll('a').forEach((link) => {
+                link.addEventListener('click', () => {
+                    if (window.matchMedia('(max-width: 640px)').matches) {
+                        setSidebarOpen(false);
+                    }
+                });
+            });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                setSidebarOpen(false);
+            }
+        });
+        window.addEventListener('resize', () => {
+            if (!window.matchMedia('(max-width: 640px)').matches) {
+                setSidebarOpen(false);
             }
         });
 
@@ -84,14 +126,18 @@
         const settingsBtn = document.getElementById('settingsBtn');
         const dropdownMenu = document.getElementById('dropdownMenu');
 
-        settingsBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            dropdownMenu.classList.toggle('show');
-        });
+        if (settingsBtn && dropdownMenu) {
+            settingsBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdownMenu.classList.toggle('show');
+            });
 
-        document.addEventListener('click', () => {
-            dropdownMenu.classList.remove('show');
-        });
+            document.addEventListener('click', (e) => {
+                if (!dropdownMenu.contains(e.target) && !settingsBtn.contains(e.target)) {
+                    dropdownMenu.classList.remove('show');
+                }
+            });
+        }
     </script>
 </body>
 </html>

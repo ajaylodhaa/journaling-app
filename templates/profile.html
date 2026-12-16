@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Profile - Mindful Journal{% endblock %}
+{% block body_class %}dashboard-layout{% endblock %}
+
+{% block content %}
+<div class="dashboard-header profile-page-header">
+    <h1>Profile Settings</h1>
+    <p>Manage your account and preferences</p>
+</div>
+
+<div class="profile-layout">
+    <section class="profile-summary-card">
+        <div class="profile-avatar" aria-hidden="true">{{ user.username[0]|upper }}</div>
+        <div class="profile-summary-copy">
+            <h2>{{ user.username }}</h2>
+            <p>Personal account</p>
+        </div>
+        <div class="profile-summary-stat">
+            <strong>{{ entry_count }}</strong>
+            <span>Total entries</span>
+        </div>
+    </section>
+
+    <div class="profile-details-grid">
+        <section class="profile-card profile-edit-card">
+            <div class="profile-card-header">
+                <div>
+                    <span class="profile-card-kicker">Account</span>
+                    <h3>Edit profile</h3>
+                </div>
+                <span class="profile-status">Active</span>
+            </div>
+            <form method="POST" class="profile-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="profile-field">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" value="{{ user.username }}" required minlength="1" autocomplete="username">
+                </div>
+                <div class="profile-field">
+                    <label for="password">New password <span>(optional)</span></label>
+                    <input type="password" id="password" name="password" minlength="6" autocomplete="new-password" placeholder="Leave blank to keep current password">
+                </div>
+                <div class="profile-field">
+                    <label for="confirm_password">Confirm password</label>
+                    <input type="password" id="confirm_password" name="confirm_password" minlength="6" autocomplete="new-password" placeholder="Repeat new password">
+                </div>
+                <button type="submit" class="save-btn profile-save-btn">Save changes</button>
+            </form>
+        </section>
+
+        <div class="profile-side-column">
+            <section class="profile-card">
+                <div class="profile-card-header">
+                    <div>
+                        <span class="profile-card-kicker">Details</span>
+                        <h3>Account information</h3>
+                    </div>
+                </div>
+                <dl class="profile-details">
+                    <div>
+                        <dt>Member since</dt>
+                        <dd>{{ user.created_at[:10] }}</dd>
+                    </div>
+                    <div>
+                        <dt>Journal entries</dt>
+                        <dd>{{ entry_count }}</dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="profile-card">
+                <div class="profile-card-header">
+                    <div>
+                        <span class="profile-card-kicker">Display</span>
+                        <h3>Preferences</h3>
+                    </div>
+                </div>
+                <p class="profile-preference-copy">Your theme preference is saved automatically when you switch between light and dark mode.</p>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

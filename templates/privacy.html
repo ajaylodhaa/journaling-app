@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy &amp; Terms - Mindful Journal{% endblock %}
+{% block body_class %}dashboard-layout{% endblock %}
+
+{% block content %}
+<div class="dashboard-header privacy-page-header">
+    <h1>Privacy &amp; Terms</h1>
+    <p>How Mindful Journal handles your information and the terms for using the app.</p>
+</div>
+
+<a class="theme-back-link privacy-back-link" href="{{ url_for('settings') }}">← Back to settings</a>
+
+<div class="legal-documents">
+    <section class="legal-card">
+        <span class="profile-card-kicker">Your information</span>
+        <h2>Privacy Policy</h2>
+        <p class="legal-updated">Last updated: December 17, 2026</p>
+
+        <h3>Information stored</h3>
+        <p>Your account stores a username, a hashed password, and an account creation date. Journal entries can include titles, text, mood labels, tags, and timestamps.</p>
+
+        <h3>Where your data is kept</h3>
+        <p>The app stores account and journal data in its SQLite database on the machine or server running Mindful Journal. If you run the app locally, that database is a file on your device. If someone hosts the app for you, that host controls the server and its storage.</p>
+
+        <h3>How entries are analyzed</h3>
+        <p>Mood suggestions are calculated by TextBlob within the app. The current mood analysis does not send journal text to an external AI service. Mood labels are estimates and may be inaccurate.</p>
+
+        <h3>Browser storage and exports</h3>
+        <p>Your selected color theme is saved in your browser’s local storage. The app uses a session cookie to keep you signed in. When you choose Export, the app generates a file for you to download.</p>
+
+        <h3>Deletion and retention</h3>
+        <p>Deleting an entry moves it to the app’s trash by marking it as deleted. It is hidden from the normal journal and dashboard, but may remain in the database. The current app does not provide an account or database deletion control. Keep your own export or backup if you need one.</p>
+
+        <h3>Protecting your information</h3>
+        <p>Use a unique password and avoid writing information you would not want stored on the machine or server running this app. Anyone with administrative access to that machine or server may be able to access its database.</p>
+    </section>
+
+    <section class="legal-card">
+        <span class="profile-card-kicker">Using the app</span>
+        <h2>Terms &amp; Conditions</h2>
+
+        <h3>Your account and content</h3>
+        <p>You are responsible for keeping your sign-in details secure and for the journal content you choose to save. Do not use the app to store content you are not authorized to keep.</p>
+
+        <h3>Personal journaling tool</h3>
+        <p>Mindful Journal is a personal journaling tool. Its mood analysis is a basic automated estimate, not medical or mental-health advice, diagnosis, or treatment. Do not rely on it for urgent or professional decisions.</p>
+
+        <h3>Availability and backups</h3>
+        <p>The app is provided as available and may change or become unavailable. You are responsible for exporting or backing up entries you want to keep.</p>
+
+        <h3>Changes</h3>
+        <p>These terms and the privacy information may be updated when the app’s features or data handling change. Continued use after an update means you accept the revised terms.</p>
+    </section>
+</div>
+{% endblock %}

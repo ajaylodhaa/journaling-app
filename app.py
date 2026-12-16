@@ -17,6 +17,11 @@ from textblob import TextBlob
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
+@app.after_request
+def set_language(response):
+    response.headers["Content-Language"] = "en-US"
+    return response
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE = os.path.join(BASE_DIR, "journal.db")
 
@@ -67,6 +72,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS entries (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
+            title TEXT,
             text TEXT NOT NULL,
             mood TEXT NOT NULL,
             tags TEXT,
@@ -83,7 +89,7 @@ def init_db():
             is_active INTEGER DEFAULT 1
         );
         """)
-        # Seed prompts if empty
+        # Seed prompts if empty (English only)
         if db.execute("SELECT COUNT(*) FROM prompts").fetchone()[0] == 0:
             seed_prompts = [
                 ("What are three things you're grateful for today?", "gratitude"),
@@ -96,6 +102,13 @@ def init_db():
                 "INSERT INTO prompts (text, category, is_active) VALUES (?, ?, 1)",
                 seed_prompts,
             )
+        db.commit()
+
+        # Migration: add title column if missing (for existing databases)
+        try:
+            db.execute("ALTER TABLE entries ADD COLUMN title TEXT")
+        except Exception:
+            pass  # Column already exists
         db.commit()
 
 # Initialize database on import (works for direct run and WSGI servers)
@@ -127,8 +140,12 @@ def get_current_user():
     return db.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
 
 @app.context_processor
-def inject_user():
-    return dict(current_user=get_current_user(), csrf_token=session.get("_csrf_token", secrets.token_hex(16)))
+def inject_globals():
+    return dict(
+        current_user=get_current_user(),
+        csrf_token=session.get("_csrf_token", secrets.token_hex(16)),
+        now=datetime.utcnow(),
+    )
 
 @app.before_request
 def ensure_csrf():
@@ -217,17 +234,20 @@ def index():
             flash("Invalid security token.", "error")
             return redirect(url_for("index"))
 
+        title = (request.form.get("title") or "").strip()
         text = (request.form.get("entry") or "").strip()
+        mood = (request.form.get("mood") or "").strip()
         tags = [t.strip() for t in (request.form.get("tags") or "").split(",") if t.strip()]
         if not text:
             flash("Entry cannot be empty.", "error")
             return redirect(url_for("index"))
+        if not mood:
+            mood = get_mood(text)
 
         now = datetime.utcnow().isoformat()
-        mood = get_mood(text)
         db.execute(
-            "INSERT INTO entries (user_id, text, mood, tags, created_at) VALUES (?, ?, ?, ?, ?)",
-            (user["id"], text, mood, json.dumps(tags), now),
+            "INSERT INTO entries (user_id, title, text, mood, tags, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user["id"], title, text, mood, json.dumps(tags), now),
         )
         db.commit()
         flash("Entry saved.", "success")
@@ -237,13 +257,15 @@ def index():
     q = (request.args.get("q") or "").strip()
     mood_filter = request.args.get("mood") or ""
     tag_filter = request.args.get("tag") or ""
+    date_filter = request.args.get("date") or ""
     page = int(request.args.get("page") or 1)
     per_page = 10
 
     params = [user["id"]]
     where = "user_id = ? AND is_deleted = 0"
     if q:
-        where += " AND text LIKE ?"
+        where += " AND (text LIKE ? OR title LIKE ?)"
+        params.append(f"%{q}%")
         params.append(f"%{q}%")
     if mood_filter:
         where += " AND mood = ?"
@@ -251,6 +273,9 @@ def index():
     if tag_filter:
         where += " AND tags LIKE ?"
         params.append(f'%"{tag_filter}"%')
+    if date_filter:
+        where += " AND substr(created_at, 1, 10) = ?"
+        params.append(date_filter)
 
     total = db.execute(f"SELECT COUNT(*) FROM entries WHERE {where}", params).fetchone()[0]
     offset = (page - 1) * per_page
@@ -383,17 +408,39 @@ def dashboard():
     ).fetchall()
     mood_data = {r["mood"]: r["c"] for r in mood_rows}
 
-    # Daily entries last 30 days
+    # Mood trend last 30 days (for chart)
     thirty_days_ago = (datetime.utcnow() - timedelta(days=30)).isoformat()
-    daily_rows = db.execute(
-        "SELECT substr(created_at, 1, 10) as d, COUNT(*) as c, "
-        "SUM(CASE WHEN mood = 'Positive' THEN 1 ELSE 0 END) as pos, "
-        "SUM(CASE WHEN mood = 'Negative' THEN 1 ELSE 0 END) as neg "
+    trend_rows = db.execute(
+        "SELECT substr(created_at, 1, 10) as d, mood, COUNT(*) as c "
         "FROM entries WHERE user_id = ? AND is_deleted = 0 AND created_at >= ? "
-        "GROUP BY d ORDER BY d",
+        "GROUP BY d, mood ORDER BY d",
         (user["id"], thirty_days_ago),
     ).fetchall()
-    daily = [dict(r) for r in daily_rows]
+    trend_data = [dict(r) for r in trend_rows]
+
+    # Word count stats
+    word_rows = db.execute(
+        "SELECT text FROM entries WHERE user_id = ? AND is_deleted = 0",
+        (user["id"],),
+    ).fetchall()
+    total_words = sum(len(r["text"].split()) for r in word_rows)
+    total_entries = len(word_rows)
+    avg_words = round(total_words / total_entries, 1) if total_entries else 0
+
+    # Best/worst day mood insight
+    insight = None
+    if trend_rows:
+        from collections import defaultdict
+        daily_mood = defaultdict(lambda: {"Positive": 0, "Neutral": 0, "Negative": 0})
+        for r in trend_rows:
+            daily_mood[r["d"]][r["mood"]] += r["c"]
+        mood_score = {"Positive": 1, "Neutral": 0, "Negative": -1}
+        best_day = max(daily_mood.items(), key=lambda x: sum(mood_score[m]*c for m, c in x[1].items()))
+        worst_day = min(daily_mood.items(), key=lambda x: sum(mood_score[m]*c for m, c in x[1].items()))
+        insight = {
+            "best_day": best_day[0],
+            "worst_day": worst_day[0],
+        }
 
     # Recent entries
     recent = db.execute(
@@ -401,7 +448,16 @@ def dashboard():
         (user["id"],),
     ).fetchall()
 
-    return render_template("dashboard.html", mood_data=mood_data, daily=daily, recent=recent)
+    return render_template(
+        "dashboard.html",
+        mood_data=mood_data,
+        trend_data=trend_data,
+        total_words=total_words,
+        total_entries=total_entries,
+        avg_words=avg_words,
+        insight=insight,
+        recent=recent,
+    )
 
 # ---------------------------------------------------------------- routes: export
 @app.route("/export")
@@ -412,20 +468,51 @@ def export():
     fmt = request.args.get("format", "json")
 
     rows = db.execute(
-        "SELECT text, mood, tags, created_at FROM entries WHERE user_id = ? AND is_deleted = 0 ORDER BY created_at DESC",
+        "SELECT title, text, mood, tags, created_at FROM entries WHERE user_id = ? AND is_deleted = 0 ORDER BY created_at DESC",
         (user["id"],),
     ).fetchall()
 
     if fmt == "csv":
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(["text", "mood", "tags", "created_at"])
+        writer.writerow(["title", "text", "mood", "tags", "created_at"])
         for r in rows:
-            writer.writerow([r["text"], r["mood"], r["tags"] or "", r["created_at"]])
+            writer.writerow([r["title"] or "", r["text"], r["mood"], r["tags"] or "", r["created_at"]])
         resp = make_response(output.getvalue())
         resp.headers["Content-Disposition"] = "attachment; filename=journal-export.csv"
         resp.headers["Content-Type"] = "text/csv"
         return resp
+
+    if fmt == "pdf":
+        try:
+            from reportlab.lib.pagesizes import letter
+            from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+            from reportlab.lib.styles import getSampleStyleSheet
+            from reportlab.lib.units import inch
+
+            buffer = io.BytesIO()
+            doc = SimpleDocTemplate(buffer, pagesize=letter,
+                                    rightMargin=inch, leftMargin=inch,
+                                    topMargin=inch, bottomMargin=inch)
+            styles = getSampleStyleSheet()
+            story = []
+            story.append(Paragraph("My Journal Entries", styles["Title"]))
+            story.append(Spacer(1, 12))
+            for r in rows:
+                if r["title"]:
+                    story.append(Paragraph(f"<b>{r['title']}</b>", styles["Heading2"]))
+                story.append(Paragraph(r["text"], styles["Normal"]))
+                story.append(Paragraph(f"<i>Mood: {r['mood']} | {r['created_at']}</i>", styles["Normal"]))
+                story.append(Spacer(1, 12))
+            doc.build(story)
+            buffer.seek(0)
+            resp = make_response(buffer.getvalue())
+            resp.headers["Content-Disposition"] = "attachment; filename=journal-export.pdf"
+            resp.headers["Content-Type"] = "application/pdf"
+            return resp
+        except ImportError:
+            flash("PDF export not available. Install reportlab.", "error")
+            return redirect(url_for("index"))
 
     # JSON default
     data = [dict(r) for r in rows]
@@ -433,6 +520,78 @@ def export():
     resp.headers["Content-Disposition"] = "attachment; filename=journal-export.json"
     resp.headers["Content-Type"] = "application/json"
     return resp
+
+@app.route("/profile", methods=["GET", "POST"])
+@login_required
+def view_profile():
+    user = get_current_user()
+    db = get_db()
+
+    if request.method == "POST":
+        token = session.pop("_csrf_token", None)
+        if not token or token != request.form.get("csrf_token"):
+            flash("Invalid security token.", "error")
+            return redirect(url_for("view_profile"))
+
+        username = (request.form.get("username") or "").strip()
+        password = request.form.get("password") or ""
+        confirm_password = request.form.get("confirm_password") or ""
+
+        if not username:
+            flash("Username cannot be empty.", "error")
+            return redirect(url_for("view_profile"))
+
+        existing = db.execute(
+            "SELECT id FROM users WHERE username = ? AND id != ?",
+            (username, user["id"]),
+        ).fetchone()
+        if existing:
+            flash("That username is already taken.", "error")
+            return redirect(url_for("view_profile"))
+
+        if password or confirm_password:
+            if len(password) < 6:
+                flash("Password must be at least 6 characters.", "error")
+                return redirect(url_for("view_profile"))
+            if password != confirm_password:
+                flash("Passwords do not match.", "error")
+                return redirect(url_for("view_profile"))
+
+        if password:
+            db.execute(
+                "UPDATE users SET username = ?, password_hash = ? WHERE id = ?",
+                (username, generate_password_hash(password), user["id"]),
+            )
+        else:
+            db.execute(
+                "UPDATE users SET username = ? WHERE id = ?",
+                (username, user["id"]),
+            )
+        db.commit()
+        session["username"] = username
+        flash("Profile updated.", "success")
+        return redirect(url_for("view_profile"))
+
+    entry_count = db.execute(
+        "SELECT COUNT(*) FROM entries WHERE user_id = ? AND is_deleted = 0",
+        (user["id"],),
+    ).fetchone()[0]
+    return render_template("profile.html", user=user, entry_count=entry_count)
+
+@app.route("/settings")
+@login_required
+def settings():
+    return render_template("settings.html")
+
+@app.route("/settings/themes")
+@login_required
+def theme_settings():
+    return render_template("themes.html")
+
+@app.route("/privacy")
+@login_required
+def privacy():
+    return render_template("privacy.html")
 
 # ---------------------------------------------------------------- run
 if __name__ == "__main__":
