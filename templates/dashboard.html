@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Mindful Journal{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom:24px;color:var(--text-main);">📊 Your Insights</h1>
+
+<div class="dashboard-grid">
+    <div class="stat-card">
+        <div class="stat-value">{{ recent|length }}</div>
+        <div class="stat-label">Recent entries</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ mood_data.get('Positive', 0) }}</div>
+        <div class="stat-label">Positive moods</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ mood_data.get('Neutral', 0) }}</div>
+        <div class="stat-label">Neutral moods</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ mood_data.get('Negative', 0) }}</div>
+        <div class="stat-label">Negative moods</div>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;">
+    <div class="chart-card">
+        <span class="chart-title">📈 Mood Trend (30 Days)</span>
+        <div class="chart-content">
+            <div class="chart-subtitle">Positive · Neutral · Negative over time</div>
+            <div style="margin-top:24px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                <span style="font-size:11px;padding:6px 12px;background:#dcfce7;color:#15803d;border-radius:10px;">
+                    Positive: {{ mood_data.get('Positive', 0) }}
+                </span>
+                <span style="font-size:11px;padding:6px 12px;background:#f1f5f9;color:#475569;border-radius:10px;">
+                    Neutral: {{ mood_data.get('Neutral', 0) }}
+                </span>
+                <span style="font-size:11px;padding:6px 12px;background:#fee2e2;color:#b91c1c;border-radius:10px;">
+                    Negative: {{ mood_data.get('Negative', 0) }}
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="chart-card">
+        <span class="chart-title">📊 Entry Frequency</span>
+        <div class="chart-content">
+            <div class="chart-subtitle">Your journaling consistency</div>
+            <div style="margin-top:24px;text-align:left;">
+                <div style="margin-bottom:8px;display:flex;justify-content:space-between;">
+                    <span style="font-size:12px;color:var(--text-main);">Total entries</span>
+                    <span style="font-size:12px;font-weight:600;color:var(--accent);">{{ recent|length }}</span>
+                </div>
+                <div style="margin-bottom:8px;display:flex;justify-content:space-between;">
+                    <span style="font-size:12px;color:var(--text-main);">Avg per day</span>
+                    <span style="font-size:12px;font-weight:600;color:var(--text-muted);">—</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;">
+                    <span style="font-size:12px;color:var(--text-main);">Last 7 days</span>
+                    <span style="font-size:12px;font-weight:600;color:var(--text-muted);">—</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="recent-list" style="margin-top:24px;">
+    <h3 style="margin-bottom:16px;color:var(--text-main);font-size:18px;">Latest entries</h3>
+    {% for e in recent %}
+    <div style="padding:12px 0;border-bottom:1px solid var(--border);{% if not loop.last %}padding-bottom:16px{% endif %};">
+        <span class="mood {{ e.mood }}">{{ e.mood }}</span>
+        <p style="margin-top:6px;font-size:14px;color:#334155;white-space:pre-wrap;">{{ e.text[:120] }}{% if e.text|length > 120 %}...{% endif %}</p>
+        <div class="date">{{ e.created_at }}</div>
+    </div>
+    {% else %}
+    <p style="color:var(--text-muted);">No entries yet.</p>
+    {% endfor %}
+</div>
+{% endblock %}

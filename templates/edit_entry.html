@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Entry - Mindful Journal{% endblock %}
+
+{% block content %}
+<div class="entry-form">
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="entry">Edit your entry</label>
+        <textarea name="entry" id="entry" required>{{ entry.text }}</textarea>
+
+        <label for="tags">Tags (comma-separated, optional)</label>
+        <input type="text" name="tags" id="tags" placeholder="e.g. work, gratitude, anxiety" value="{{ tags_str }}">
+
+        <button type="submit">Update Entry</button>
+        <a href="{{ url_for('index') }}" class="button secondary" style="margin-left:10px;">Cancel</a>
+    </form>
+</div>
+{% endblock %}

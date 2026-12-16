@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Mindful Journal{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <a href="{{ url_for('index') }}">🌙 Mindful Journal</a>
+        </div>
+        <div class="nav-links">
+            {% if current_user %}
+                <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+                <a href="{{ url_for('index') }}" class="nav-link nav-add-entry">✨ Add Entry</a>
+                <a href="{{ url_for('export') }}?format=json" class="nav-link">Export</a>
+                <a href="{{ url_for('logout') }}" class="nav-link nav-logout">Log out</a>
+            {% else %}
+                <a href="{{ url_for('login') }}" class="nav-link">Log in</a>
+                <a href="{{ url_for('register') }}" class="nav-link nav-btn">Create account</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <footer class="footer">
+        <p>&copy; {{ now.year }} Mindful Journal. Your entries are private and yours only.</p>
+    </footer>
+</body>
+</html>

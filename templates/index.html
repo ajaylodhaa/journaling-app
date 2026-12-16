@@ -1,32 +1,85 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>My Journal</title>
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; background: #f7f7f7; }
-        textarea { width: 100%; height: 100px; padding: 10px; font-size: 15px; }
-        button { padding: 8px 16px; margin-top: 8px; }
-        .entry { background: white; padding: 15px; margin-top: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .mood { font-weight: bold; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
-        .Positive { background: #d4edda; color: #155724; }
-        .Neutral { background: #e2e3e5; color: #383d41; }
-        .Negative { background: #f8d7da; color: #721c24; }
-        .date { color: #888; font-size: 12px; margin-top: 5px; }
-    </style>
-</head>
-<body>
-    <h1>My Journal</h1>
-    <form method="POST">
-        <textarea name="entry" placeholder="What's on your mind today?" required></textarea><br>
-        <button type="submit">Add Entry</button>
-    </form>
+{% extends "base.html" %}
 
+{% block title %}Mindful Journal{% endblock %}
+
+{% block content %}
+<div class="entry-form">
+    <div class="prompt-box">
+        ✨ {{ prompt }}
+    </div>
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="entry">Your journal entry</label>
+        <textarea name="entry" id="entry" required placeholder="Write freely... What's on your mind today?"></textarea>
+
+        <label for="tags">Tags (comma-separated, optional)</label>
+        <input type="text" name="tags" id="tags" placeholder="e.g. work, gratitude, anxiety" value="{{ tag_filter }}">
+
+        <button type="submit">Save Entry</button>
+    </form>
+</div>
+
+<div class="entries-header">
+    <span class="entries-count">{{ total }} entries · 🔥 {{ streak }}-day streak</span>
+    <div class="filters">
+        {% for label, val in moods %}
+        <a href="{{ url_for('index', mood=val) }}" class="filter-chip {% if mood_filter == val %}active{% endif %}">{{ label }}</a>
+        {% endfor %}
+        {% if tag_filter %}
+        <a href="{{ url_for('index') }}" class="filter-chip active">× {{ tag_filter }}</a>
+        {% endif %}
+        {% if q %}
+        <a href="{{ url_for('index') }}" class="filter-chip active">× search</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if entries %}
     {% for e in entries %}
     <div class="entry">
-        <span class="mood {{ e.mood }}">{{ e.mood }}</span>
+        <div class="entry-header">
+            <span class="mood {{ e.mood }}">{{ e.mood }}</span>
+            <div class="entry-actions">
+                <a href="{{ url_for('view_entry', entry_id=e.id) }}" class="button secondary" style="padding:6px 12px;font-size:13px;">View</a>
+                <a href="{{ url_for('edit_entry', entry_id=e.id) }}" class="button secondary" style="padding:6px 12px;font-size:13px;">Edit</a>
+                <form action="{{ url_for('delete_entry', entry_id=e.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Move this entry to trash?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="button danger" style="padding:6px 12px;font-size:13px;">Delete</button>
+                </form>
+            </div>
+        </div>
+        {% if e.tags %}
+        <div class="entry-tags">
+            {% for tag in e.tags|fromjson %}
+            <span class="tag">#{{ tag }}</span>
+            {% endfor %}
+        </div>
+        {% endif %}
         <p>{{ e.text }}</p>
-        <div class="date">{{ e.date }}</div>
+        <div class="date">📅 {{ e.created_at }}</div>
+        {% if e.updated_at %}
+        <div class="date">✏️ Updated {{ e.updated_at }}</div>
+        {% endif %}
     </div>
     {% endfor %}
-</body>
-</html>
+
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('index', page=page-1, q=q, mood=mood_filter, tag=tag_filter) }}">← Prev</a>
+        {% else %}
+        <span class="disabled">← Prev</span>
+        {% endif %}
+        <span class="current">Page {{ page }} of {{ pages }}</span>
+        {% if page < pages %}
+        <a href="{{ url_for('index', page=page+1, q=q, mood=mood_filter, tag=tag_filter) }}">Next →</a>
+        {% else %}
+        <span class="disabled">Next →</span>
+        {% endif %}
+    </div>
+{% else %}
+<div class="empty-state">
+    <p>No entries yet</p>
+    <small>Start writing your first journal entry above ✨</small>
+</div>
+{% endif %}
+{% endblock %}
